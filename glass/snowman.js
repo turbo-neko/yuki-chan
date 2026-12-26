@@ -1176,7 +1176,7 @@
 
   // ---- Bounds & Hit Target Sync (zero text, zero tooltips!) ----
   function updateBounds() {
-    var c = document.querySelector('.surface-composer-card');
+    var c = document.querySelector('.surface-composer') || document.querySelector('.surface-composer-card');
     if (!c) {
       if (compRect) { compEl = null; compRect = null; syncHitTargets(); }
       else if (snowStrip) snowStrip.style.display = 'none';

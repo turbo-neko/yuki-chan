@@ -350,7 +350,7 @@ function buildInjectExpression(cssText, cfg, snowmanJs) {
     var rafId=0, resizeObs=null, hostEl=null, canvas=null, ctx=null, flakes=[], meteor=null, nextMeteorAt=0, lastFrame=0, dead=false, mountTimer=null, compBounds=null;
     function updateCompBounds(){
       if(!hostEl||!OPTS.snowToy){compBounds=null;return;}
-      var c=document.querySelector('.surface-composer-card');
+      var c=document.querySelector('.surface-composer')||document.querySelector('.surface-composer-card');
       if(!c){compBounds=null;return;}
       var hr=hostEl.getBoundingClientRect(), cr=c.getBoundingClientRect();
       if(cr.width<80){compBounds=null;return;}
