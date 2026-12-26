@@ -45,6 +45,16 @@ A **`640×360`** pixel-art winter theme (**`3×`** exact integer scale on `1080p
    - `glass\Restart-With-Glass.cmd` — cleanly close Antigravity (including tray) and relaunch with effects.
    - `glass\Remove-Glass.cmd` — remove all effects and restore Antigravity's built-in seasonal snow overlay.
 
+### Auto-Launch by Default (Optional)
+Native Antigravity plugins only load static `themes/` and `assets/`. To have frosted glass, snowfall, and the snowman start automatically whenever you open Antigravity:
+1. Back up your Start Menu shortcut (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Antigravity.lnk`).
+2. Point the shortcut (or a separate pinned Desktop shortcut) to:
+   - **Target:** `C:\Windows\System32\wscript.exe`
+   - **Arguments:** `"%USERPROFILE%\.gemini\config\plugins\gemini-pixel-noel\glass\Launch-Antigravity-Glass.vbs"`
+   - **Start in:** `%USERPROFILE%\.gemini\config\plugins\gemini-pixel-noel\glass`
+   - **Icon:** `%LOCALAPPDATA%\Programs\Antigravity\Antigravity.exe,0`
+3. If Antigravity was already open without `--remote-debugging-port=0`, **fully quit** it once (system tray → **Quit/Exit**, or run `glass\Restart-With-Glass.cmd`) before launching again — clicking the **X** button only hides it to the tray, so Electron reuses the old process and ignores the CDP flag.
+
 ## Configuration (`glass/config.json`)
 | Key | Default | Description |
 | --- | --- | --- |
