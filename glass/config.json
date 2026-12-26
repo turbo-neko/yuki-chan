@@ -1,0 +1,21 @@
+{
+  "blurPx": 18,
+  "saturation": 138,
+  "darkOpacity": 0.50,
+  "lightOpacity": 0.58,
+  "brightnessDark": 0.78,
+  "brightnessLight": 1.02,
+  "borderAlphaDark": 0.14,
+  "borderAlphaLight": 0.11,
+  "scene": "auto",
+  "glassComposer": true,
+  "glassUserBubble": true,
+  "slimScrollbars": true,
+  "autoTimeTint": true,
+  "ambientCanvas": true,
+  "targetFps": 30,
+  "snowCount": 96,
+  "shootingStars": true,
+  "canvasAuroraVeil": true,
+  "snowToy": true
+}
