@@ -1,12 +1,12 @@
 /* GeminiGlass Interactive Snowman Toy (High-DPI Illustrated Canvas 2D)
- * - Full-viewport overlay canvas: drag snowballs & snowmen freely anywhere on/off screen!
+ * - Full-viewport overlay canvas: drag snowballs & snowmen freely on/off screen
  * - Zero hint text, zero tooltips, zero target ring clutter
  * - Real 1D scoopable snow heightfield refilled by falling snowflakes
- * - Releasing ANY rolled snowball inside the snowbank keeps it (pick up to keep rolling bigger!)
- * - Drop a smaller snowball onto a larger snowball -> snaps cleanly into an illustrated snowman!
- * - Click snowman -> spring squash-and-stretch hop, arm cheer, confetti sparkle & new pastel outfit
- * - Drag freely anywhere; release outside the snowbank -> gravity fall & melt into snow/droplets
- * - Persists snowbank, snowballs & snowmen in localStorage
+ * - Max 1 loose snowball at a time: balls stay pinned above the composer ridge (up or left/right exits only)
+ * - Roll a 2nd ball and release anywhere over the composer to glide straight onto the body into a snowman
+ * - Click snowman -> stationary smooth RGB outfit cross-fade & gentle blink; hover to wave
+ * - Drop above composer -> inelastic zero-bounce crater + flanking berms; toss off-edge -> slow snow crumble
+ * - Persists snowbank, loose snowball & snowmen in localStorage
  */
 (function () {
   'use strict';
@@ -334,7 +334,7 @@
   var state = {
     snow: [],
     bodies: [],   // { id, nx, r }
-    snowmen: [],  // { id, nx, bodyR, headR, hatIdx, scarfIdx, prevHatIdx, prevScarfIdx, fadeT, blinkAt, blinkEnd, landT, wave, phase }
+    snowmen: [],  // { id, nx, bodyR, headR, hatIdx, scarfIdx, prevHatIdx, prevScarfIdx, fadeT, blinkAt, blinkEnd, wave, phase }
     nextId: 1
   };
 
@@ -360,8 +360,14 @@
         state.snow = parsed.snow.map(function (v) { return Math.max(0, Math.min(MAX_SNOW_H, Number(v) || 0)); });
       }
       if (Array.isArray(parsed.bodies)) {
-        state.bodies = parsed.bodies.slice(0, 16).map(function (b) {
-          return { id: b.id || state.nextId++, nx: Math.max(0.04, Math.min(0.96, Number(b.nx) || 0.5)), r: Math.max(START_BALL_R, Math.min(BODY_MAX_R, Number(b.r) || 12)) };
+        var validBodies = parsed.bodies.filter(function (b) {
+          return (Number(b && b.r) || 0) >= HEAD_MIN_R;
+        });
+        if (validBodies.length > 1) {
+          validBodies.sort(function (a, b) { return (Number(b.r) || 0) - (Number(a.r) || 0); });
+        }
+        state.bodies = validBodies.slice(0, 1).map(function (b) {
+          return { id: b.id || state.nextId++, nx: Math.max(0.04, Math.min(0.96, Number(b.nx) || 0.5)), r: Math.max(HEAD_MIN_R, Math.min(BODY_MAX_R, Number(b.r) || 12)) };
         });
       }
       if (Array.isArray(parsed.snowmen)) {
@@ -375,8 +381,6 @@
             scarfIdx: Number(s.scarfIdx) || 0,
             blinkAt: performance.now() + 2000 + Math.random() * 4000,
             blinkEnd: 0,
-            popT: -1,
-            landT: -1,
             wave: 0,
             phase: Math.random() * 6.28
           };
@@ -440,14 +444,24 @@
     return h * edge;
   }
 
+  function smoothSnowHeightAtLocal(lx, r) {
+    if (!state.snow.length || !compRect) return 0;
+    var span = Math.max(6, Math.min(18, (r || 10) * 0.7));
+    return snowHeightAtLocal(lx - span) * 0.12
+      + snowHeightAtLocal(lx - span * 0.5) * 0.22
+      + snowHeightAtLocal(lx) * 0.32
+      + snowHeightAtLocal(lx + span * 0.5) * 0.22
+      + snowHeightAtLocal(lx + span) * 0.12;
+  }
+
   function diffuseSnow() {
     var s = state.snow, n = s.length;
     if (n < 3) return;
-    // True cold-snow angle of repose: sculpted craters & pushed-out berms STAY crisp!
+    // Preserve broad sculpted craters & berms while smoothing jagged 4px spikes!
     for (var i = 1; i < n - 1; i++) {
       var avg = (s[i - 1] + s[i + 1]) * 0.5;
       var diff = avg - s[i];
-      if (Math.abs(diff) > 4.6) s[i] += diff * 0.035;
+      if (Math.abs(diff) > 3.2) s[i] += diff * 0.06;
     }
   }
 
@@ -464,7 +478,8 @@
     for (var i = i0; i <= i1; i++) {
       var dist = Math.abs(i * cellW - relX) / Math.max(1, widthPx);
       if (dist > 1) continue;
-      var factor = Math.cos(dist * Math.PI * 0.5);
+      var c = Math.cos(dist * Math.PI * 0.5);
+      var factor = c * c; // smooth bell curve (no sharp notch walls!)
       var take = Math.min(state.snow[i], maxAmount * factor);
       if (take > 0.001) {
         state.snow[i] -= take;
@@ -493,7 +508,7 @@
     }
   };
 
-  function spawnPuffs(x, y, count, speed, kind, color) {
+  function spawnPuffs(x, y, count, speed) {
     for (var i = 0; i < count; i++) {
       var ang = Math.random() * Math.PI * 2;
       var spd = (0.35 + Math.random() * 0.85) * speed;
@@ -501,13 +516,12 @@
         x: x + (Math.random() - 0.5) * 8,
         y: y + (Math.random() - 0.5) * 6,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - (kind === 'drop' ? 6 : 38),
-        r: kind === 'drop' ? (1.2 + Math.random() * 1.4) : (kind === 'confetti' ? (1.8 + Math.random() * 2.0) : (1.5 + Math.random() * 2.2)),
+        vy: Math.sin(ang) * spd - 38,
+        r: 1.5 + Math.random() * 2.2,
         a: 0.94,
         life: 0,
         maxLife: 0.42 + Math.random() * 0.48,
-        kind: kind || 'snow',
-        color: color || null
+        kind: 'snow'
       });
     }
     if (particles.length > 180) particles.splice(0, particles.length - 180);
@@ -548,16 +562,17 @@
     var rot = opts.rot || 0;
     var seed = opts.seed === undefined ? 1.3 : opts.seed;
     var isChar = Boolean(opts.isChar);
-    var bump = isChar ? 0.012 : 0.022;
 
     ctx.save();
     ctx.globalAlpha = alpha === undefined ? 1 : alpha;
 
-    tracePackedContour(cx, cy, rx, ry, rot, seed, bump);
+    // Smooth non-rotating outer contour (no jagged wobble or tumbling egg while rolling!)
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#fcfdff';
     ctx.fill();
 
-    // Clip interior for asymmetric sunlight, packed snow dimples, roll seams & ice crystal sparkles
+    // Clip interior for asymmetric sunlight, soft packed snow texture & rotating ice sparkles
     ctx.save();
     ctx.clip();
 
@@ -589,7 +604,7 @@
       var dy = Math.sin(da) * drDist * 0.85;
       var dRad = Math.max(1.6, rx * (isChar ? 0.18 : 0.24) * (0.8 + (di % 2) * 0.35));
       var dg = ctx.createRadialGradient(dx, dy, 0.3, dx, dy, dRad);
-      dg.addColorStop(0, isChar ? 'rgba(176, 200, 228, 0.16)' : 'rgba(160, 188, 222, 0.24)');
+      dg.addColorStop(0, isChar ? 'rgba(176, 200, 228, 0.14)' : 'rgba(160, 188, 222, 0.16)');
       dg.addColorStop(1, 'rgba(160, 188, 222, 0)');
       ctx.fillStyle = dg;
       ctx.beginPath();
@@ -601,7 +616,7 @@
       for (var li = 0; li < 2; li++) {
         var la = seed * 1.4 + li * 2.8;
         var lx0 = Math.cos(la) * rx * 0.34, ly0 = Math.sin(la) * ry * 0.28;
-        ctx.fillStyle = 'rgba(170, 198, 228, 0.14)';
+        ctx.fillStyle = 'rgba(170, 198, 228, 0.10)';
         ctx.beginPath();
         ctx.ellipse(lx0, ly0, rx * 0.30, ry * 0.11, la + 0.6, 0, Math.PI * 2);
         ctx.fill();
@@ -627,7 +642,8 @@
     ctx.restore();
 
     // Variable natural outline: faint on sunlit upper-left, deeper slate on shadowed lower-right!
-    tracePackedContour(cx, cy, rx, ry, rot, seed, bump);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     var og = ctx.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
     if (isChar) {
       og.addColorStop(0, 'rgba(66, 84, 114, 0.42)');
@@ -650,19 +666,23 @@
     var innerW = Math.max(20, compRect.width - insetX * 2);
     var baseY = compRect.top + 2;
     ctx.save();
+    function sampleDrawH(idx) {
+      var a = s[Math.max(0, idx - 1)], b = s[idx], c = s[Math.min(n - 1, idx + 1)];
+      return a * 0.22 + b * 0.56 + c * 0.22;
+    }
     ctx.beginPath();
     ctx.moveTo(compRect.left + insetX, baseY + 1);
     for (var i = 0; i < n; i++) {
       var u = i / Math.max(1, n - 1);
       var px = compRect.left + insetX + u * innerW;
       var edge = Math.pow(Math.min(1, Math.min(u, 1 - u) / 0.032), 0.65);
-      var py = compRect.top - s[i] * edge + 2;
+      var py = compRect.top - sampleDrawH(i) * edge + 2;
       if (i === 0) ctx.lineTo(px, py);
       else {
         var pu = (i - 1) / Math.max(1, n - 1);
         var prevX = compRect.left + insetX + pu * innerW;
         var pEdge = Math.pow(Math.min(1, Math.min(pu, 1 - pu) / 0.032), 0.65);
-        var prevY = compRect.top - s[i - 1] * pEdge + 2;
+        var prevY = compRect.top - sampleDrawH(i - 1) * pEdge + 2;
         ctx.quadraticCurveTo(prevX, prevY, (prevX + px) * 0.5, (prevY + py) * 0.5);
       }
     }
@@ -1193,7 +1213,7 @@
     state.bodies.forEach(function (b, idx) {
       var lx = b.nx * compRect.width;
       var cx = compRect.left + lx;
-      var by = Math.min(compRect.top - b.r * 0.90, compRect.top - snowHeightAtLocal(lx) * STAND_RATIO - b.r * 0.74);
+      var by = ballRollY(lx, b.r);
       var cy = by;
       var pad = Math.max(5, 10 - b.r * 0.3);
       var el = document.createElement('div');
@@ -1230,36 +1250,115 @@
     return x >= compRect.left - 8 && x <= compRect.right + 8 && y < compRect.top + 32;
   }
 
+  // Return excess snow mass when a large ball snaps as a smaller head (0 extra ball spawned!)
+  function returnExcessSnow(nx, excessArea) {
+    var n = state.snow.length;
+    if (n < 4 || excessArea <= 1.0) return;
+    var totalH = excessArea / 7.4;
+    var center = Math.max(0, Math.min(n - 1, Math.round(nx * (n - 1))));
+    var weights = [
+      { off: -3, w: 0.10 }, { off: -2, w: 0.18 }, { off: -1, w: 0.24 },
+      { off: 0, w: 0.28 }, { off: 1, w: 0.24 }, { off: 2, w: 0.18 }, { off: 3, w: 0.10 }
+    ];
+    var sumW = 1.32;
+    for (var k = 0; k < weights.length; k++) {
+      var idx = center + weights[k].off;
+      if (idx < 0 || idx >= n) continue;
+      var u = idx / Math.max(1, n - 1);
+      var cap = (MAX_SNOW_H + 4) * Math.pow(Math.min(1, Math.min(u, 1 - u) / 0.035), 0.55);
+      state.snow[idx] = Math.min(cap, state.snow[idx] + (totalH * weights[k].w) / sumW);
+    }
+  }
+
+  // Cap the 2nd snowball at head proportion when a waiting body (r >= BODY_MIN_R) exists
+  function maxBallRadiusFor(mode, item) {
+    if (state.bodies.length === 1 && state.bodies[0].r >= BODY_MIN_R) {
+      var bodyR = state.bodies[0].r;
+      if (mode === 'roll' || (item && item.r < bodyR)) {
+        return Math.max(HEAD_MIN_R, Math.min(BODY_MAX_R, bodyR * 0.74));
+      }
+    }
+    return BODY_MAX_R;
+  }
+
+  // Find the nearest non-overlapping X clear of existing snowman bodies & twig arms
+  function resolveBallX(lx, ballR) {
+    if (!compRect) return lx;
+    var lo = 14, hi = Math.max(lo, compRect.width - 14);
+    var target = Math.max(lo, Math.min(hi, lx));
+    function isClear(cand) {
+      for (var i = 0; i < state.snowmen.length; i++) {
+        var s = state.snowmen[i];
+        var sx = s.nx * compRect.width;
+        if (Math.abs(cand - sx) < s.bodyR * 1.65 + ballR + 6) return false;
+      }
+      return true;
+    }
+    if (isClear(target)) return target;
+    var maxDist = hi - lo;
+    for (var d = 2; d <= maxDist; d += 2) {
+      var right = target + d;
+      if (right <= hi && isClear(right)) return right;
+      var left = target - d;
+      if (left >= lo && isClear(left)) return left;
+    }
+    return target;
+  }
+
+  // Tightly seated ball center Y hugging the smoothed snow footprint (zero choppy hopping!)
+  function ballRollY(lx, r) {
+    if (!compRect) return 0;
+    var crestY = compRect.top - smoothSnowHeightAtLocal(lx, r) + 2;
+    return Math.min(compRect.top - r * 0.90, crestY - r * 0.72);
+  }
+
+  function pushSnowman(nx, bodyR, headR) {
+    var outfit = rollOutfit(null);
+    state.snowmen.push({
+      id: state.nextId++,
+      nx: nx,
+      bodyR: bodyR,
+      headR: headR,
+      hatIdx: outfit.hatIdx,
+      scarfIdx: outfit.scarfIdx,
+      blinkAt: performance.now() + 2000 + Math.random() * 3600,
+      blinkEnd: 0,
+      prevHatIdx: null,
+      prevScarfIdx: null,
+      fadeT: 0,
+      wave: 0.9,
+      phase: Math.random() * 6.28
+    });
+  }
+
+  function hasPendingBallInAir() {
+    for (var i = 0; i < falling.length; i++) {
+      var f = falling[i];
+      if (f.phase === 'snapGlide') return true;
+      if (f.kind === 'ball' && (f.phase === 'landFall' || f.phase === 'sinkIn')) return true;
+    }
+    return false;
+  }
+
   function trySnapBallOntoExisting(ballX, ballY, ballR) {
     if (!compRect) return false;
+    var extraTol = state.bodies.length === 1 ? 18 : 10;
     for (var i = 0; i < state.bodies.length; i++) {
       var b = state.bodies[i];
-      var bx = compRect.left + b.nx * compRect.width;
-      var by = compRect.top - snowHeightAtLocal(b.nx * compRect.width) * STAND_RATIO - b.r * 0.74;
-      var hitDist = b.r + ballR + 10;
+      var bLx = b.nx * compRect.width;
+      var bx = compRect.left + bLx;
+      var by = ballRollY(bLx, b.r);
+      var hitDist = b.r + ballR + extraTol;
       if (Math.hypot(ballX - bx, ballY - by) <= hitDist || (Math.abs(ballX - bx) <= hitDist && ballY < by + b.r * 0.5 && ballY > by - b.r * 2.8)) {
         var bigR = Math.max(b.r, ballR);
         var smallR = Math.min(b.r, ballR);
         if (bigR >= BODY_MIN_R && smallR >= HEAD_MIN_R) {
-          var headR = Math.min(smallR, bigR * 0.78);
-          var outfit = rollOutfit(null);
-          state.snowmen.push({
-            id: state.nextId++,
-            nx: b.nx,
-            bodyR: bigR,
-            headR: headR,
-            hatIdx: outfit.hatIdx,
-            scarfIdx: outfit.scarfIdx,
-            blinkAt: performance.now() + 2000 + Math.random() * 3600,
-            blinkEnd: 0,
-            prevHatIdx: null,
-            prevScarfIdx: null,
-            fadeT: 0,
-            sinkT: -1,
-            sinkDepth: 0,
-            wave: 0.9,
-            phase: Math.random() * 6.28
-          });
+          var headR = Math.min(smallR, bigR * 0.74);
+          // Return trimmed excess snow right back onto the snowbank (zero extra ball!)
+          if (smallR > headR) {
+            returnExcessSnow(b.nx, smallR * smallR - headR * headR);
+          }
+          pushSnowman(b.nx, bigR, headR);
           state.bodies.splice(i, 1);
           spawnPuffs(bx, by - bigR * 0.9, 10, 40, 'snow');
           return true;
@@ -1280,13 +1379,75 @@
     var onBank = isOverSnowbank(d.x, d.y);
 
     if (d.mode === 'roll' || d.mode === 'body') {
+      // Accidental tiny click/tap or drag with no snow -> cancel cleanly, zero stray snowball!
+      if (d.mode === 'roll' && !d.spawned) {
+        return;
+      }
       var ballR = d.mode === 'roll' ? d.ballR : d.item.r;
       var ballRot = d.mode === 'roll' ? (d.rot || 0) : (d.item.rot || 0);
       var ballSeed = d.mode === 'roll' ? (d.seed || 1.2) : (d.item.seed || 1.2);
       var bLx = compRect ? Math.max(12, Math.min(compRect.width - 12, d.x - compRect.left)) : 0;
-      var bSnow = compRect ? snowHeightAtLocal(bLx) : 0;
-      var bRestY = compRect ? Math.min(compRect.top - ballR * 0.90, compRect.top - bSnow * STAND_RATIO - ballR * 0.74) : d.y;
+      // Dissolve tiny unbuildable rolled wisps (< HEAD_MIN_R) back into the snowbank
+      if (d.mode === 'roll' && ballR < HEAD_MIN_R) {
+        if (compRect && (d.scoopedTotal || 0) > 0) {
+          returnExcessSnow(bLx / Math.max(1, compRect.width), d.scoopedTotal * 7.4);
+          scheduleSave();
+        }
+        return;
+      }
+      var bRestY = compRect ? ballRollY(bLx, ballR) : d.y;
       var ballAbove = compRect && isAboveComposer(d.x, d.y) && d.y < bRestY - 12;
+
+      // Invariant: NEVER leave 2 loose/baby snowballs on the snowbank!
+      // Releasing a 2nd rolled ball anywhere over the composer always merges straight into the waiting ball.
+      if (d.mode === 'roll' && state.bodies.length === 1 && compRect) {
+        if (!onBank && !ballAbove) {
+          falling.push({
+            kind: 'ball', phase: 'fall', x: d.x, y: d.y,
+            vx: Math.max(-680, Math.min(680, d.smoothVx * 0.85)),
+            vy: Math.min(280, Math.max(-280, d.smoothVy * 0.65)),
+            rot: ballRot, vrot: Math.max(-4.5, Math.min(4.5, d.smoothVx * 0.014)),
+            seed: ballSeed, r: ballR, age: 0
+          });
+        } else {
+          var target = state.bodies[0];
+          var bigR = Math.max(target.r, ballR);
+          var smallR = Math.min(target.r, ballR);
+          var tLx = target.nx * compRect.width;
+          var tx = compRect.left + tLx;
+          var ty = ballRollY(tLx, target.r);
+          if (bigR >= BODY_MIN_R && smallR >= HEAD_MIN_R) {
+            state.bodies.splice(0, 1);
+            var headR = Math.min(smallR, bigR * 0.74);
+            if (smallR > headR) {
+              returnExcessSnow(target.nx, smallR * smallR - headR * headR);
+            }
+            if (Math.hypot(d.x - tx, d.y - ty) <= target.r + ballR + 28) {
+              pushSnowman(target.nx, bigR, headR);
+              spawnPuffs(tx, ty - bigR * 0.9, 10, 40, 'snow');
+            } else {
+              var groundY = compRect.top - snowHeightAtLocal(tLx) * STAND_RATIO;
+              var bodyCy = groundY - bigR * 0.96 * 0.84;
+              var headCy = bodyCy - bigR * 0.96 * 0.72 - headR * 0.95 * 0.74;
+              falling.push({
+                kind: 'snap', phase: 'snapGlide',
+                nx: target.nx, bodyR: bigR, headR: headR,
+                bodyRot: target.rot || 0, bodySeed: target.seed || (target.id || 1) * 2.3,
+                headRot: ballRot, headSeed: ballSeed,
+                startX: d.x, startY: d.y, endX: tx, endY: headCy,
+                elapsed: 0, dur: 0.24
+              });
+            }
+          } else {
+            // Both balls are small (< BODY_MIN_R): pack them together into 1 bigger ball!
+            target.r = Math.min(BODY_MAX_R, Math.sqrt(target.r * target.r + ballR * ballR));
+            spawnPuffs(tx, ty, 6, 26, 'snow');
+          }
+        }
+        syncHitTargets();
+        scheduleSave();
+        return;
+      }
 
       if (ballAbove && !trySnapBallOntoExisting(d.x, d.y, ballR)) {
         // Dropped ABOVE composer -> falls naturally onto snowbank, carves real dent & stops (0 bounce)!
@@ -1297,7 +1458,7 @@
           vx: Math.max(-160, Math.min(160, d.smoothVx * 0.30)),
           vy: Math.min(140, Math.max(-140, d.smoothVy * 0.28)),
           rot: ballRot, vrot: Math.max(-2.5, Math.min(2.5, d.smoothVx * 0.008)),
-          seed: ballSeed, r: Math.max(START_BALL_R, Math.min(BODY_MAX_R, ballR)), age: 0
+          seed: ballSeed, r: Math.max(HEAD_MIN_R, Math.min(BODY_MAX_R, ballR)), age: 0
         });
       } else if (!onBank) {
         falling.push({
@@ -1308,14 +1469,19 @@
           seed: ballSeed, r: ballR, age: 0
         });
       } else if (!trySnapBallOntoExisting(d.x, d.y, ballR)) {
-        state.bodies.push({
-          id: (d.item && d.item.id) || state.nextId++,
-          nx: bLx / Math.max(1, compRect.width),
-          r: Math.max(START_BALL_R, Math.min(BODY_MAX_R, ballR)),
-          rot: ballRot,
-          seed: ballSeed
-        });
-        spawnPuffs(d.x, compRect.top - bSnow * STAND_RATIO, 6, 22, 'snow');
+        if (state.bodies.length < 1) {
+          var cleanLx = resolveBallX(bLx, ballR);
+          state.bodies.push({
+            id: (d.item && d.item.id) || state.nextId++,
+            nx: cleanLx / Math.max(1, compRect.width),
+            r: Math.max(HEAD_MIN_R, Math.min(BODY_MAX_R, ballR)),
+            rot: ballRot,
+            seed: ballSeed
+          });
+          spawnPuffs(compRect.left + cleanLx, compRect.top - snowHeightAtLocal(cleanLx) * STAND_RATIO, 6, 22, 'snow');
+        } else if (compRect && (d.scoopedTotal || 0) > 0) {
+          returnExcessSnow(bLx / Math.max(1, compRect.width), d.scoopedTotal * 7.4);
+        }
       }
       syncHitTargets();
       scheduleSave();
@@ -1371,8 +1537,6 @@
             var placeDepth = Math.min(relSh * 0.50, 3.0);
             displaceSnow(relLx, d.item.bodyR * 0.95, placeDepth);
             spawnSidewaysSnowPlume(compRect.left + relLx, relSurfY, d.item.bodyR, 0.32);
-            d.item.sinkT = 0;
-            d.item.sinkDepth = placeDepth * 0.65;
           }
           state.snowmen.push(d.item);
         }
@@ -1397,9 +1561,10 @@
     drag.vy = rawVy;
     drag.smoothVx = drag.smoothVx * 0.58 + rawVx * 0.42;
     drag.smoothVy = drag.smoothVy * 0.58 + rawVy * 0.42;
+    var prevLastY = drag.lastY !== undefined ? drag.lastY : py;
     var stepX = px - drag.lastX;
     var dx = Math.abs(stepX);
-    var dy = Math.abs(py - (drag.lastY !== undefined ? drag.lastY : py));
+    var dy = Math.abs(py - prevLastY);
     drag.lastX = px; drag.lastY = py; drag.lastTs = now;
     if (Math.hypot(px - drag.startX, py - drag.startY) > 5) drag.moved = true;
 
@@ -1407,51 +1572,89 @@
     drag.y = nextY;
 
     if ((drag.mode === 'roll' || drag.mode === 'body') && compRect) {
+      if (drag.mode === 'roll' && !drag.spawned) {
+        var horizDist = Math.abs(px - drag.startX);
+        if (horizDist < 22 || py > compRect.top + 18) return;
+        var spawnLx = Math.max(0, Math.min(compRect.width, drag.x - compRect.left));
+        if (snowHeightAtLocal(spawnLx) < 1.2) return;
+        var spawnScoop = scoopSnow(spawnLx, 10, 0.9);
+        if (spawnScoop < 0.30) return;
+        drag.spawned = true;
+        drag.scoopedTotal = spawnScoop;
+      }
+
       var lx = drag.x - compRect.left;
       var curR = drag.mode === 'roll' ? drag.ballR : drag.item.r;
-      var snowY = Math.min(compRect.top - curR * 0.90, compRect.top - snowHeightAtLocal(lx) * STAND_RATIO - curR * 0.74);
+      var snowY = ballRollY(lx, curR);
       var inHoriz = lx >= 0 && lx <= compRect.width;
+      // Glued to snow crest: allow moving UP or LEFT/RIGHT off the edges, never DOWN into composer!
+      var pullingUp = (py < snowY - 18) || (dy > dx * 0.9 && py < snowY - 10);
 
-      if (!drag.lifted && inHoriz && drag.y >= snowY && py <= compRect.top + 14) {
+      if (inHoriz && !drag.lifted && !pullingUp) {
         if (dx > 0.2) {
-          // Physically roll ball rotation proportional to horizontal distance / radius!
           var dRot = stepX / Math.max(4, curR);
           if (drag.mode === 'roll') drag.rot = (drag.rot || 0) + dRot;
           else drag.item.rot = (drag.item.rot || 0) + dRot;
-          var scooped = scoopSnow(lx, Math.max(10, curR * 1.15), Math.min(1.6, dx * 0.16));
-          if (scooped > 0.001) {
-            var nextR = Math.min(BODY_MAX_R, Math.sqrt(curR * curR + scooped * 7.4));
-            if (drag.mode === 'roll') drag.ballR = nextR;
-            else drag.item.r = nextR;
-            if (Math.random() < 0.45) spawnPuffs(drag.x, compRect.top - snowHeightAtLocal(lx), 1, 20, 'snow');
+          var maxR = maxBallRadiusFor(drag.mode, drag.item);
+          if (curR < maxR) {
+            var scooped = scoopSnow(lx, Math.max(14, curR * 1.35), Math.min(1.6, dx * 0.16));
+            if (scooped > 0.001) {
+              if (drag.mode === 'roll') drag.scoopedTotal = (drag.scoopedTotal || 0) + scooped;
+              var nextR = Math.min(maxR, Math.sqrt(curR * curR + scooped * 7.4));
+              if (drag.mode === 'roll') drag.ballR = nextR;
+              else drag.item.r = nextR;
+              if (Math.random() < 0.55) {
+                spawnPuffs(drag.x, snowY + curR * 0.85, 1, 18, 'snow');
+              }
+            }
           }
         }
+        var targetRollY = ballRollY(lx, drag.mode === 'roll' ? drag.ballR : drag.item.r);
+        drag.y = drag.wasRolling ? (prevY + (targetRollY - prevY) * Math.min(1, dt * 16)) : targetRollY;
+        drag.wasRolling = true;
+      } else if (inHoriz && drag.lifted && drag.y >= snowY) {
         drag.y = snowY;
+        drag.grabOffY = py - snowY;
+        drag.lifted = false;
         drag.wasRolling = true;
       } else {
-        // ZERO edge snap/hitch when leaving snowbank horizontally or vertically:
-        // smoothly rebase grabOffY on the exact exit frame!
         if (drag.wasRolling) {
           drag.y = prevY;
           drag.grabOffY = py - prevY;
           drag.wasRolling = false;
         }
-        if (drag.y < snowY - 2) drag.lifted = true;
-      }
-      if (drag.lifted && inHoriz && Math.abs(py - compRect.top) < 16 && dx > dy * 1.4 && dx > 1.5) {
-        drag.lifted = false;
+        if (pullingUp) drag.lifted = true;
+        if (inHoriz && drag.y > snowY) drag.y = snowY;
       }
     }
   }
 
   function startRoll(ev) {
     if (ev.button !== 0 || drag || !compRect) return;
+    // Reaching near an existing loose snowball grabs it instead of spawning a duplicate beside it
+    for (var bi = 0; bi < state.bodies.length; bi++) {
+      var bb = state.bodies[bi];
+      var bbX = compRect.left + bb.nx * compRect.width;
+      if (Math.abs(ev.clientX - bbX) < bb.r + 18) {
+        startBodyDrag(ev, bi);
+        return;
+      }
+    }
+    // Wait until any in-flight/gliding ball settles so no extra ball can ever spawn!
+    if (hasPendingBallInAir()) return;
+    if (state.bodies.length >= 2) return;
+    // Block spawning a stray snowball anywhere near an existing snowman's belly/arms!
+    for (var si = 0; si < state.snowmen.length; si++) {
+      var sm = state.snowmen[si];
+      var smX = compRect.left + sm.nx * compRect.width;
+      if (Math.abs(ev.clientX - smX) < sm.bodyR * 1.45 + 10) return;
+    }
     ev.preventDefault(); ev.stopPropagation();
     var lx = Math.max(0, Math.min(compRect.width, ev.clientX - compRect.left));
-    scoopSnow(lx, 10, 1.0);
-    var startY = Math.min(compRect.top - START_BALL_R * 0.90, compRect.top - snowHeightAtLocal(lx) * STAND_RATIO - START_BALL_R * 0.74);
+    var startY = ballRollY(lx, START_BALL_R);
     drag = {
       mode: 'roll', ballR: START_BALL_R, rot: Math.random() * 6.28, seed: Math.random() * 100,
+      spawned: false, scoopedTotal: 0,
       lifted: false, wasRolling: true, grabOffX: 0, grabOffY: ev.clientY - startY,
       x: ev.clientX, y: startY,
       lastX: ev.clientX, lastY: ev.clientY, startX: ev.clientX, startY: ev.clientY, lastTs: performance.now(),
@@ -1470,7 +1673,7 @@
     if (item.seed === undefined) item.seed = (item.id || 1) * 2.3;
     var lx = compRect ? item.nx * compRect.width : 0;
     var anchorX = compRect ? compRect.left + lx : ev.clientX;
-    var anchorY = compRect ? Math.min(compRect.top - item.r * 0.90, compRect.top - snowHeightAtLocal(lx) * STAND_RATIO - item.r * 0.74) : ev.clientY;
+    var anchorY = compRect ? ballRollY(lx, item.r) : ev.clientY;
     drag = {
       mode: 'body', item: item, lifted: false, wasRolling: true,
       anchorX: anchorX, anchorY: anchorY,
@@ -1610,7 +1813,7 @@
         var b = state.bodies[bi];
         var lx = b.nx * compRect.width;
         var bx = compRect.left + lx;
-        var by = Math.min(compRect.top - b.r * 0.90, compRect.top - snowHeightAtLocal(lx) * STAND_RATIO - b.r * 0.74);
+        var by = ballRollY(lx, b.r);
         drawSnowSphere(bx, by, b.r * 1.02, b.r * 0.96, 1, { rot: b.rot || 0, seed: b.seed || (b.id || 1) * 2.3 });
       }
 
@@ -1647,12 +1850,16 @@
       drag.smoothVx *= 0.94;
       drag.smoothVy *= 0.94;
       if (drag.mode === 'roll' || drag.mode === 'body') {
-        var r = drag.mode === 'roll' ? drag.ballR : drag.item.r;
-        var bRot = drag.mode === 'roll' ? (drag.rot || 0) : (drag.item.rot || 0);
-        var bSeed = drag.mode === 'roll' ? (drag.seed || 1.2) : (drag.item.seed || 1.2);
-        var drawBx = (drag.mode === 'body' && !drag.moved) ? drag.anchorX : drag.x;
-        var drawBy = (drag.mode === 'body' && !drag.moved) ? drag.anchorY : drag.y;
-        drawSnowSphere(drawBx, drawBy, r * 1.02, r * 0.96, 1, { rot: bRot, seed: bSeed });
+        if (drag.mode === 'roll' && !drag.spawned) {
+          // Wait until user drags >= 22px horizontally across real snow before drawing a new snowball
+        } else {
+          var r = drag.mode === 'roll' ? drag.ballR : drag.item.r;
+          var bRot = drag.mode === 'roll' ? (drag.rot || 0) : (drag.item.rot || 0);
+          var bSeed = drag.mode === 'roll' ? (drag.seed || 1.2) : (drag.item.seed || 1.2);
+          var drawBx = (drag.mode === 'body' && !drag.moved) ? drag.anchorX : drag.x;
+          var drawBy = (drag.mode === 'body' && !drag.moved) ? drag.anchorY : drag.y;
+          drawSnowSphere(drawBx, drawBy, r * 1.02, r * 0.96, 1, { rot: bRot, seed: bSeed });
+        }
       } else if (drag.mode === 'snowman') {
         if (!drag.moved) {
           drawKnitSnowman(drag.anchorX, drag.anchorGroundY, drag.item.bodyR, drag.item.headR, drag.item.hatIdx, drag.item.scarfIdx, {
@@ -1673,6 +1880,34 @@
     var floorY = viewH - 5;
     for (var fi = falling.length - 1; fi >= 0; fi--) {
       var f = falling[fi];
+      if (f.phase === 'snapGlide') {
+        if (!compRect) {
+          pushSnowman(f.nx, f.bodyR, f.headR);
+          falling.splice(fi, 1);
+          syncHitTargets();
+          scheduleSave();
+          continue;
+        }
+        f.elapsed += dt;
+        var su = Math.min(1, f.elapsed / f.dur);
+        var se = easeInOutCubic(su);
+        var sbLx = f.nx * compRect.width;
+        var sbx = compRect.left + sbLx;
+        var sby = ballRollY(sbLx, f.bodyR);
+        var arcLift = Math.sin(su * Math.PI) * 38;
+        var hx = f.startX + (sbx - f.startX) * se;
+        var hy = f.startY + (f.endY - f.startY) * se - arcLift;
+        drawSnowSphere(sbx, sby, f.bodyR * 1.02, f.bodyR * 0.96, 1, { rot: f.bodyRot, seed: f.bodySeed });
+        drawSnowSphere(hx, hy, f.headR * 1.02, f.headR * 0.96, 1, { rot: f.headRot + se * 2.2, seed: f.headSeed });
+        if (su >= 1) {
+          pushSnowman(f.nx, f.bodyR, f.headR);
+          spawnPuffs(sbx, sby - f.bodyR * 0.9, 10, 40, 'snow');
+          falling.splice(fi, 1);
+          syncHitTargets();
+          scheduleSave();
+        }
+        continue;
+      }
       if (f.phase === 'sinkIn') {
         if (!compRect) { f.phase = 'fall'; }
         else {
@@ -1761,7 +1996,7 @@
             var snowBefore = snowHeightAtLocal(landLx);
             var surfaceY = f.kind === 'snowman'
               ? (compRect.top - snowBefore * STAND_RATIO)
-              : Math.min(compRect.top - f.r * 0.90, compRect.top - snowBefore * STAND_RATIO - f.r * 0.74);
+              : ballRollY(landLx, f.r);
 
             if (f.y >= surfaceY) {
               var imp = Math.max(0.22, Math.min(1.0, (f.vy - 55) / 310));
@@ -1776,7 +2011,7 @@
               }
               var targetY = f.kind === 'snowman'
                 ? (compRect.top - (snowBefore - maxCarve) * STAND_RATIO)
-                : Math.min(compRect.top - f.r * 0.90, compRect.top - (snowBefore - maxCarve) * STAND_RATIO - f.r * 0.74);
+                : Math.min(compRect.top - f.r * 0.90, (compRect.top - (snowBefore - maxCarve) + 2) - f.r * 0.72);
               // Transition seamlessly into continuous downward sinkIn (ZERO upward teleport!)
               f.phase = 'sinkIn';
               f.landLx = landLx;
@@ -1875,7 +2110,7 @@
       drawDebrisPiece(db, floorY, t);
     }
 
-    // 6) Snow puffs, water droplets, curling mist & soft drifting frost motes
+    // 6) Snow puffs & curling frost mist
     for (var pi = particles.length - 1; pi >= 0; pi--) {
       var pt = particles[pi];
       pt.life += dt;
@@ -1886,26 +2121,14 @@
         pt.x += pt.vx * dt * 0.65;
         pt.y += pt.vy * dt * 0.65;
       } else {
-        var grav = pt.kind === 'drop' ? 220 : (pt.kind === 'mote' ? -18 : (pt.kind === 'confetti' ? 140 : 75));
-        pt.vy += grav * dt;
-        if (pt.kind === 'mote') pt.vx += Math.sin(t * 4 + pi) * 14 * dt;
+        pt.vy += 75 * dt;
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
       }
       var pl = pt.life / pt.maxLife;
-      var pa = (pt.kind === 'mote' ? Math.sin(pl * Math.PI) : (pt.kind === 'mist' ? Math.sin(Math.min(1, pl * 4) * Math.PI * 0.5) * (1 - pl) : (1 - pl))) * pt.a;
-      if ((pt.kind === 'mote' || pt.kind === 'confetti') && pt.color) {
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, pa);
-        ctx.fillStyle = pt.color;
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      } else {
-        ctx.fillStyle = pt.kind === 'drop'
-          ? ('rgba(175, 218, 255, ' + Math.max(0, pa).toFixed(3) + ')')
-          : ('rgba(244, 249, 255, ' + Math.max(0, pa).toFixed(3) + ')');
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
-      }
+      var pa = (pt.kind === 'mist' ? Math.sin(Math.min(1, pl * 4) * Math.PI * 0.5) * (1 - pl) : (1 - pl)) * pt.a;
+      ctx.fillStyle = 'rgba(244, 249, 255, ' + Math.max(0, pa).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
     }
 
     rafId = requestAnimationFrame(renderFrame);

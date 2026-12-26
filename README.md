@@ -10,9 +10,6 @@ A **`640×360`** pixel-art winter theme (**`3×`** exact integer scale on `1080p
 ### Interactive Snowman & Hand-Packed Snowballs
 ![Interactive Snowman Preview](screenshots/preview-snowman.png)
 
-### Natural Snow Crumble Physics
-![Snowman Crumble Preview](screenshots/preview-shatter.png)
-
 ### Winter Aurora Preset (Dark)
 ![Winter Aurora Static Backdrop](screenshots/preview-aurora.png)
 
@@ -30,8 +27,8 @@ A **`640×360`** pixel-art winter theme (**`3×`** exact integer scale on `1080p
   - 2-layer parallax falling snow (`96` flakes, no Jan 1 expiration), subtle shooting stars (Dark), and breathing Aurora veil (Winter Dark); auto-pauses when hidden.
   - Automatic daylight contrast tuning for Light modes.
 - **Interactive snowman toy (`glass/snowman.js`):**
-  - Hold and drag along the top snow ridge to scoop real 1D snow and roll organic snowballs (falling snow refills scooped dips).
-  - Releasing any snowball on the ridge keeps it there; drop a smaller ball onto a larger one to build a snowman (knit beanie, twin fringed scarf tails, blinking eyes, carrot nose, twig arms, wooden buttons, random pastel outfit).
+  - Hold and drag along the top snow ridge to scoop real 1D snow and roll smooth snowballs (falling snow refills scooped dips; rolling stays pinned above the composer ridge and only exits left/right).
+  - Keeps at most one loose snowball at a time: roll a second ball and release anywhere over the composer to glide straight onto the body into a complete snowman (capped cleanly at head proportion, returning any excess snow to the ridge; zero stray snowballs).
   - **Click** a snowman for a smooth stationary RGB color cross-fade; **hover** to wave.
   - Drop a snowman or snowball above the composer bar to watch it fall, carve a real snow crater, and push flanking berms outward with zero upward bounce; drag off-edge to watch it crumble slowly into rounded snow clumps, twigs, buttons, carrot, beanie, and scarf.
   - Persists automatically in `localStorage` (`gg_snowman_state_v1`).
