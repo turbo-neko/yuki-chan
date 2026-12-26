@@ -1,16 +1,16 @@
-# Gemini-chan Pixel
+# Yuki-chan — Gemini-chan Pixel
 
-Giao diện mùa đông pixel **`640×360`** (nguyên **`3×`** trên `1080p`) cho **Antigravity**, tích hợp sẵn **kính mờ sidebar/chat**, **tuyết rơi quanh năm** và **trò chơi nặn người tuyết tương tác** ngay trên mép thanh nhập chat.
+A **`640×360`** pixel-art winter theme (**`3×`** exact integer scale on `1080p`) for **Antigravity**, bundled with an optional frosted-glass sidebar, year-round falling snow, and an interactive snowman toy on top of the composer snow ridge.
 
-## Xem trước
+## Previews
 
-### Noel Cottage + Frosted Glass Sidebar + Snowman
-![Gemini-chan Pixel Live UI](screenshots/preview-winter.png)
+### Noel Cottage + Frosted Glass Sidebar + Snowman (Dark)
+![Noel Cottage Live UI](screenshots/preview-winter.png)
 
-### Nặn người tuyết & cầu tuyết hữu cơ
+### Interactive Snowman & Hand-Packed Snowballs
 ![Interactive Snowman Preview](screenshots/preview-snowman.png)
 
-### Hiệu ứng rơi tan rã tự nhiên
+### Natural Snow Crumble Physics
 ![Snowman Crumble Preview](screenshots/preview-shatter.png)
 
 ### Winter Aurora Preset (Dark)
@@ -23,46 +23,46 @@ Giao diện mùa đông pixel **`640×360`** (nguyên **`3×`** trên `1080p`) c
 
 ---
 
-## Tính năng chính
-- **12 preset theme gốc (`themes/` + `assets/`):** `Gemini Noel`, `Gemini Winter` × (`Mặc định`, `Quiet`, `Static`) × (`Dark`, `Light`).
-- **Kính mờ & tuyết rơi quanh năm (`glass/glass.mjs`):**
-  - Sidebar kính mờ cache GPU tĩnh (không blur lại mỗi khung), khung chat & bong bóng người dùng kính mờ.
-  - Tuyết rơi 2 lớp (`96` bông, không hết hạn sau 1/1), tự tạm dừng khi ẩn cửa sổ.
-  - Sao băng nhẹ (Dark) & cực quang thở dịu (Winter Dark).
-- **Trò chơi người tuyết (`glass/snowman.js`):**
-  - Giữ & kéo trên dải tuyết trắng để lăn cầu tuyết (khoét tuyết thật, tuyết rơi tự bồi lại).
-  - Thả bóng giữ nguyên trên tuyết; nhấc đặt bóng nhỏ lên bóng lớn để ghép người tuyết (nón len, khăn 2 đuôi tua rua, mắt chớp, mũi cà rốt, tay cành cây, nút gỗ, màu pastel ngẫu nhiên).
-  - **Nhấp** vào người tuyết để đổi màu mượt (đứng im tại chỗ); **rê chuột** để vẫy tay.
-  - Thả trên cao trong bề ngang thanh nhập → tự rơi lún thật & đẩy tuyết dạt 2 bên; kéo ra ngoài sàn → tan rã chậm thành cục tuyết tròn, cành tay, nút gỗ, cà rốt, nón & khăn chao liệng.
-  - Tự lưu trạng thái trong `localStorage` (`gg_snowman_state_v1`).
+## Features
+- **12 native theme presets (`themes/` + `assets/`):** `Gemini Noel` and `Gemini Winter` across `Default`, `Quiet`, and `Static` variants in both `Dark` and `Light` modes.
+- **Frosted glass & ambient canvas (`glass/glass.mjs`):**
+  - Single GPU-cached frosted-glass sidebar layer (no per-frame blur overhead), plus frosted composer card and user message bubbles.
+  - 2-layer parallax falling snow (`96` flakes, no Jan 1 expiration), subtle shooting stars (Dark), and breathing Aurora veil (Winter Dark); auto-pauses when hidden.
+  - Automatic daylight contrast tuning for Light modes.
+- **Interactive snowman toy (`glass/snowman.js`):**
+  - Hold and drag along the top snow ridge to scoop real 1D snow and roll organic snowballs (falling snow refills scooped dips).
+  - Releasing any snowball on the ridge keeps it there; drop a smaller ball onto a larger one to build a snowman (knit beanie, twin fringed scarf tails, blinking eyes, carrot nose, twig arms, wooden buttons, random pastel outfit).
+  - **Click** a snowman for a smooth stationary RGB color cross-fade; **hover** to wave.
+  - Drop a snowman or snowball above the composer bar to watch it fall, carve a real snow crater, and push flanking berms outward with zero upward bounce; drag off-edge to watch it crumble slowly into rounded snow clumps, twigs, buttons, carrot, beanie, and scarf.
+  - Persists automatically in `localStorage` (`gg_snowman_state_v1`).
 
-## Cài đặt nhanh (Windows)
-1. **Phần Theme Pixel:** Sao chép thư mục repo (hoặc đặt tên `gemini-pixel-noel`) vào:
+## Quick Install (Windows)
+1. **Pixel Theme:** Copy this repository folder (named `gemini-pixel-noel`) to:
    ```text
    %USERPROFILE%\.gemini\config\plugins\gemini-pixel-noel
    ```
-   Sau đó bật/tắt trực tiếp thẻ **Gemini-chan Pixel** trong **Plugins** và chọn preset ở **Settings → Appearance**.
-2. **Phần Kính mờ, Tuyết rơi & Người tuyết (`glass/` — tuỳ chọn):**
-   - `glass\Launch-Antigravity-Glass.cmd` — mở Antigravity kèm hiệu ứng (chạy ẩn, không mở cửa sổ console).
-   - `glass\Apply-Now.cmd` — nạp lại ngay khi Antigravity đã mở sẵn cổng CDP (hoặc sau khi sửa `glass\config.json`).
-   - `glass\Restart-With-Glass.cmd` — đóng Antigravity (kể cả khay hệ thống) rồi mở lại kèm hiệu ứng.
-   - `glass\Remove-Glass.cmd` — gỡ sạch toàn bộ hiệu ứng & khôi phục tuyết mặc định.
+   Enable **Gemini-chan Pixel** in **Plugins**, then pick a preset in **Settings → Appearance**.
+2. **Frosted Glass, Snowfall & Snowman (`glass/` — optional):**
+   - `glass\Launch-Antigravity-Glass.cmd` — launch Antigravity with effects hidden (no console window).
+   - `glass\Apply-Now.cmd` — hot-reload onto a running CDP-enabled Antigravity window (or after editing `glass\config.json`).
+   - `glass\Restart-With-Glass.cmd` — cleanly close Antigravity (including tray) and relaunch with effects.
+   - `glass\Remove-Glass.cmd` — remove all effects and restore Antigravity's built-in seasonal snow overlay.
 
-## Tuỳ chỉnh nhanh (`glass/config.json`)
-| Khoá | Mặc định | Ý nghĩa |
+## Configuration (`glass/config.json`)
+| Key | Default | Description |
 | --- | --- | --- |
-| `snowCount` | `96` | Số bông tuyết rơi (`0–180`) |
-| `snowToy` | `true` | Bật/tắt dải tuyết & người tuyết tương tác |
-| `ambientCanvas` | `true` | Bật/tắt lớp tuyết rơi, sao băng, cực quang |
-| `glassComposer` | `true` | Kính mờ khung nhập chat |
-| `glassUserBubble` | `true` | Kính mờ bong bóng tin nhắn người dùng |
-| `targetFps` | `30` | Giới hạn FPS lớp nền (`10–60`) |
+| `snowCount` | `96` | Falling snowflake count (`0–180`) |
+| `snowToy` | `true` | Enable/disable scoopable snowbank & snowman toy |
+| `ambientCanvas` | `true` | Enable/disable falling snow, shooting stars, and Aurora veil |
+| `glassComposer` | `true` | Frosted-glass composer card |
+| `glassUserBubble` | `true` | Frosted-glass user message bubbles |
+| `targetFps` | `30` | Ambient canvas frame cap (`10–60`) |
 
-> **Lưu ý về hiệu ứng mùa mới của Google:** Khi có hiệu ứng mùa xuân sau ngày 1/1, chỉ cần đặt `"snowToy": false` và `"ambientCanvas": false` trong `glass/config.json` rồi chạy `glass\Apply-Now.cmd` để giữ nguyên kính mờ sidebar và nhường chỗ cho hiệu ứng mới.
+> **Switching seasons:** When Google introduces a new seasonal overlay (e.g., Spring after January 1), set `"snowToy": false` and `"ambientCanvas": false` in `glass/config.json` and run `glass\Apply-Now.cmd` to keep the frosted sidebar while yielding cleanly to the built-in seasonal effect.
 
-## Giấy phép & Ghi công
-Dự án này sử dụng tài nguyên nghệ thuật phái sinh từ các kho nguồn mở (xem đầy đủ tại [CREDITS.md](CREDITS.md)) và được phân phối phi thương mại theo giấy phép **[CC BY-NC-SA 4.0](LICENSE)**:
-- Được phép chia sẻ và chỉnh sửa cho mục đích **phi thương mại**.
-- Bắt buộc **ghi công tác giả gốc** (đặc biệt thiết kế nhân vật Gemini-chan của **ZipZipPipe**, sprite từ `yiqiangchen2026/pixel-ai-chan` & `lmy414/ai-chan-sheets`, cấu trúc theme từ `blycr/antigravity-theme-gemini-chan`).
-- Mọi bản phái sinh phải phân phối lại theo cùng giấy phép **CC BY-NC-SA 4.0**.
-- Toàn bộ mã JavaScript bổ sung trong `glass/` (`glass.mjs`, `snowman.js`) cũng được chia sẻ cùng kho lưu trữ này theo tinh thần mở phi thương mại (CC BY-NC-SA 4.0).
+## License & Attribution
+This repository contains non-commercial derivative pixel art (full credits in [CREDITS.md](CREDITS.md)) distributed under **[CC BY-NC-SA 4.0](LICENSE)**:
+- Free to share and adapt for **non-commercial** use.
+- **Attribution required** (original Gemini-chan design by **ZipZipPipe**, sprites from `yiqiangchen2026/pixel-ai-chan` and `lmy414/ai-chan-sheets`, upstream theme structure from `blycr/antigravity-theme-gemini-chan`).
+- Derivative works must be shared under the same **CC BY-NC-SA 4.0** license.
+- Additional scripts inside `glass/` (`glass.mjs`, `snowman.js`) are shared under the same non-commercial open terms.
