@@ -13,8 +13,13 @@ Giao diện mùa đông pixel **`640×360`** (nguyên **`3×`** trên `1080p`) c
 ### Hiệu ứng rơi tan rã tự nhiên
 ![Snowman Crumble Preview](screenshots/preview-shatter.png)
 
-### Winter Aurora Preset
+### Winter Aurora Preset (Dark)
 ![Winter Aurora Static Backdrop](screenshots/preview-aurora.png)
+
+### Winter & Noel Presets (Light)
+![Winter Light Static Backdrop](screenshots/preview-winter-light.png)
+![Noel Light Static Backdrop](screenshots/preview-noel-light.png)
+![Winter Home Light Static Backdrop](screenshots/preview-home-light.png)
 
 ---
 

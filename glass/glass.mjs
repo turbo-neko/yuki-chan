@@ -437,7 +437,7 @@ function buildInjectExpression(cssText, cfg, snowmanJs) {
         }
 
         // 2) Delicate parallax 2-layer snowfall (drifting softly right with winter breeze)
-        var snowRgb=isDark?'232,240,255':'255,255,255';
+        var snowRgb=isDark?'232,240,255':(isWinter?'142,174,214':'186,158,188');
         var canFeed=OPTS.snowToy&&compBounds&&typeof window.__GG_ADD_SNOW__==='function';
         for(var i=0;i<flakes.length;i++){
           var f=flakes[i];
@@ -452,7 +452,7 @@ function buildInjectExpression(cssText, cfg, snowmanJs) {
           if(f.y>h+4){f.y=-4;f.x=Math.random()*w;}
           if(f.x>w+4)f.x=-4;
           else if(f.x<-4)f.x=w+4;
-          ctx.fillStyle='rgba('+snowRgb+','+(isDark?f.a:f.a*0.72).toFixed(3)+')';
+          ctx.fillStyle='rgba('+snowRgb+','+(isDark?f.a:f.a*0.66).toFixed(3)+')';
           var sz=Math.round(f.r*2);
           ctx.fillRect(Math.round(f.x),Math.round(f.y),sz,sz);
         }

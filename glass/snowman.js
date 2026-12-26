@@ -672,11 +672,11 @@
     var dark = isDarkMode();
     var g = ctx.createLinearGradient(0, compRect.top - MAX_SNOW_H, 0, baseY);
     g.addColorStop(0, '#f9fcff');
-    g.addColorStop(0.62, dark ? '#dce8f8' : '#e7f0fb');
-    g.addColorStop(1, dark ? '#bdd0e8' : '#cadbef');
+    g.addColorStop(0.62, dark ? '#dce8f8' : '#e2ecf8');
+    g.addColorStop(1, dark ? '#bdd0e8' : '#bfd3ec');
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.68)' : 'rgba(130,162,202,0.45)';
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.68)' : 'rgba(110,142,184,0.62)';
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.restore();
